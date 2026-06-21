@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Flashcards: Flamandzki ↔ Polski</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #f4f6f8;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h1 { color: #2c3e50; font-size: 1.4em; margin-bottom: 4px; }
+  .controls {
+    display: flex;
+    gap: 10px;
+    margin: 14px 0 20px 0;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  button {
+    background: #34495e;
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.95em;
+  }
+  button:hover { background: #2c3e50; }
+  button.active { background: #2980b9; }
+  .progress { font-size: 0.9em; color: #555; margin-bottom: 8px; }
+  .card-wrap {
+    perspective: 1200px;
+    width: 90%;
+    max-width: 560px;
+    height: 260px;
+  }
+  .card {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.5s;
+    cursor: pointer;
+  }
+  .card.flipped { transform: rotateY(180deg); }
+  .face {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+    text-align: center;
+  }
+  .front { background: #ffffff; }
+  .back { background: #eaf2f8; transform: rotateY(180deg); }
+  .term { font-size: 1.5em; font-weight: 600; color: #2c3e50; margin-bottom: 14px; }
+  .extra { font-size: 0.95em; color: #555; font-style: italic; margin-top: 10px; line-height: 1.4; }
+  .tag { position: absolute; top: 10px; left: 14px; font-size: 0.75em; color: #999; text-transform: uppercase; letter-spacing: 0.5px; }
+  .nav {
+    display: flex;
+    gap: 14px;
+    margin-top: 22px;
+  }
+  .nav button { min-width: 100px; }
+  .hint { font-size: 0.85em; color: #888; margin-top: 10px; }
+  .counter { font-weight: bold; color: #2980b9; }
+</style>
+</head>
+<body>
+
+<h1>Flashcards: Niderlandzki (BE) ↔ Polski</h1>
+<div class="controls">
+  <button id="dirNLPL" class="active">NL → PL</button>
+  <button id="dirPLNL">PL → NL</button>
+  <button id="shuffleBtn">🔀 Losowo</button>
+  <button id="resetBtn">↺ Reset kolejności</button>
+</div>
+
+<div class="progress">Karta <span id="idx" class="counter">1</span> / <span id="total"></span></div>
+
+<div class="card-wrap">
+  <div class="card" id="card">
+    <div class="face front">
+      <div class="tag" id="tagFront"></div>
+      <div class="term" id="frontTerm"></div>
+      <div class="extra" id="frontExtra"></div>
+    </div>
+    <div class="face back">
+      <div class="tag" id="tagBack"></div>
+      <div class="term" id="backTerm"></div>
+      <div class="extra" id="backExtra"></div>
+    </div>
+  </div>
+</div>
+<div class="hint">Kliknij kartę, aby odwrócić</div>
+
+<div class="nav">
+  <button id="prevBtn">⟵ Wstecz</button>
+  <button id="flipBtn">Odwróć</button>
+  <button id="nextBtn">Dalej ⟶</button>
+</div>
+
+<script>
+const cards = [
+  {nl:"de kou (rzeczownik)", pl:"zimno", extraNl:"", extraPl:""},
+  {nl:"gevoelig", pl:"wrażliwy", extraNl:"", extraPl:""},
+  {nl:"gevoelig zijn voor iets", pl:"być wrażliwym na coś", extraNl:"", extraPl:""},
+  {nl:"Hij is gevoelig.", pl:"On jest wrażliwy (emocjonalnie).", extraNl:"", extraPl:""},
+  {nl:"Ik ben gevoelig voor de kou.", pl:"Jestem wrażliwa na zimno.", extraNl:"= Ik heb het snel koud.", extraPl:"(szybko robi mi się zimno)"},
+  {nl:"het mondeling examen", pl:"egzamin ustny", extraNl:"", extraPl:""},
+  {nl:"Ze heeft een mondeling examen voor Engels.", pl:"Ona ma egzamin ustny z angielskiego.", extraNl:"", extraPl:""},
+  {nl:"Op maandag heeft ze een mondeling examen voor Engels.", pl:"W poniedziałek ma egzamin ustny z angielskiego.", extraNl:"inwersja: 'op maandag' na początku zdania", extraPl:""},
+  {nl:"vervelend = irritant = ambetant", pl:"irytujące, denerwujące", extraNl:"", extraPl:""},
+  {nl:"Echt ambetant!", pl:"Bardzo denerwujące!", extraNl:"", extraPl:""},
+  {nl:"Dit is echt vervelend.", pl:"To jest naprawdę denerwujące.", extraNl:"", extraPl:""},
+  {nl:"Ik vind het echt irritant.", pl:"To jest naprawdę irytujące.", extraNl:"odnosi się do całej sytuacji", extraPl:""},
+  {nl:"Ik vind dit echt irritant.", pl:"To jest naprawdę irytujące.", extraNl:"konkretna rzecz/zachowanie wskazywane w danym momencie", extraPl:""},
+  {nl:"Dit vind ik echt ambetant.", pl:"To uważam za naprawdę denerwujące.", extraNl:"", extraPl:""},
+  {nl:"Ik vind het soms irritant.", pl:"Czasami uważam to za irytujące.", extraNl:"", extraPl:""},
+  {nl:"Soms vind ik het irritant.", pl:"Czasami uważam to za irytujące.", extraNl:"inwersja: 'soms' na początku zdania", extraPl:""},
+  {nl:"Soms vind ik het irritant omdat ik haar werk moet doen.", pl:"Czasami jest to dla mnie irytujące, ponieważ muszę wykonywać jej pracę.", extraNl:"", extraPl:""},
+  {nl:"Ze houdt van geld maar ze werkt niet graag.", pl:"Ona kocha pieniądze, ale nie lubi pracować.", extraNl:"", extraPl:""},
+  {nl:"Ik weet niet wat ze met haar gaan doen.", pl:"Nie wiem, co oni z nią zrobią.", extraNl:"", extraPl:""},
+  {nl:"Ze werkt graag met mij.", pl:"Ona lubi ze mną pracować.", extraNl:"", extraPl:""},
+  {nl:"geen flauw idee hebben", pl:"nie mieć zielonego pojęcia", extraNl:"zwrot nieformalny", extraPl:""},
+  {nl:"Weet je hoe dit werkt? — Geen flauw idee!", pl:"Wiesz jak to działa? — Nie mam pojęcia!", extraNl:"", extraPl:""},
+  {nl:"Ze heeft geen idee van fysica.", pl:"Ona nie ma pojęcia o fizyce.", extraNl:"", extraPl:""},
+  {nl:"Ze weet niets van fysica. = Ze kent niets van fysica.", pl:"Ona nic nie wie o fizyce.", extraNl:"wersja potoczna", extraPl:""},
+  {nl:"de verdieping", pl:"piętro", extraNl:"j. standardowy", extraPl:""},
+  {nl:"het verdiep", pl:"piętro", extraNl:"potocznie, tylko w Belgii", extraPl:""},
+  {nl:"Misschien is het verdiep waar ik werk \"moeilijk\".", pl:"Może piętro, na którym pracuję, jest \"trudne\".", extraNl:"", extraPl:""},
+  {nl:"Ik woon op de 5de verdieping.", pl:"Mieszkam na 5-tym piętrze.", extraNl:"", extraPl:""},
+  {nl:"De verdieping waar ik op woon is rustig.", pl:"Piętro, na którym mieszkam, jest spokojne.", extraNl:"", extraPl:""},
+  {nl:"Het wordt snel vuil.", pl:"Szybko się brudzi.", extraNl:"", extraPl:""},
+  {nl:"Ik heb de indruk dat ….", pl:"Mam wrażenie, że ….", extraNl:"", extraPl:""},
+  {nl:"Ik heb de indruk dat ik tegen haar praat en ze luistert niet.", pl:"Mam wrażenie, że mówię do niej, a ona nie słucha.", extraNl:"", extraPl:""},
+  {nl:"Op het werk ben ik graag bezig.", pl:"Lubię mieć zajęcie w pracy.", extraNl:"", extraPl:""},
+  {nl:"Op het werk ben ik graag bezig omdat dan de tijd sneller voorbijgaat.", pl:"Lubię mieć zajęcie w pracy, bo wtedy czas szybciej mija.", extraNl:"", extraPl:""},
+  {nl:"De tijd gaat snel voorbij.", pl:"Czas szybko mija.", extraNl:"", extraPl:""}
+];
+
+let order = cards.map((_, i) => i);
+let current = 0;
+let direction = "nlpl"; // nlpl or plnl
+let flipped = false;
+
+const cardEl = document.getElementById('card');
+const frontTerm = document.getElementById('frontTerm');
+const backTerm = document.getElementById('backTerm');
+const frontExtra = document.getElementById('frontExtra');
+const backExtra = document.getElementById('backExtra');
+const tagFront = document.getElementById('tagFront');
+const tagBack = document.getElementById('tagBack');
+const idxEl = document.getElementById('idx');
+const totalEl = document.getElementById('total');
+
+document.getElementById('total').textContent = cards.length;
+
+function render() {
+  const c = cards[order[current]];
+  flipped = false;
+  cardEl.classList.remove('flipped');
+
+  if (direction === "nlpl") {
+    tagFront.textContent = "Niderlandzki";
+    tagBack.textContent = "Polski";
+    frontTerm.textContent = c.nl;
+    frontExtra.textContent = c.extraNl;
+    backTerm.textContent = c.pl;
+    backExtra.textContent = c.extraPl;
+  } else {
+    tagFront.textContent = "Polski";
+    tagBack.textContent = "Niderlandzki";
+    frontTerm.textContent = c.pl;
+    frontExtra.textContent = c.extraPl;
+    backTerm.textContent = c.nl;
+    backExtra.textContent = c.extraNl;
+  }
+  idxEl.textContent = current + 1;
+}
+
+cardEl.addEventListener('click', () => {
+  flipped = !flipped;
+  cardEl.classList.toggle('flipped', flipped);
+});
+
+document.getElementById('flipBtn').addEventListener('click', () => {
+  flipped = !flipped;
+  cardEl.classList.toggle('flipped', flipped);
+});
+
+document.getElementById('nextBtn').addEventListener('click', () => {
+  current = (current + 1) % order.length;
+  render();
+});
+
+document.getElementById('prevBtn').addEventListener('click', () => {
+  current = (current - 1 + order.length) % order.length;
+  render();
+});
+
+document.getElementById('dirNLPL').addEventListener('click', () => {
+  direction = "nlpl";
+  document.getElementById('dirNLPL').classList.add('active');
+  document.getElementById('dirPLNL').classList.remove('active');
+  render();
+});
+
+document.getElementById('dirPLNL').addEventListener('click', () => {
+  direction = "plnl";
+  document.getElementById('dirPLNL').classList.add('active');
+  document.getElementById('dirNLPL').classList.remove('active');
+  render();
+});
+
+document.getElementById('shuffleBtn').addEventListener('click', () => {
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  current = 0;
+  render();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  order = cards.map((_, i) => i);
+  current = 0;
+  render();
+});
+
+render();
+</script>
+
+</body>
+</html>
